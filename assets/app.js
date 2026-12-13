@@ -717,6 +717,16 @@
     }).join('');
   }
 
+  function renderAdvisorMeta(inst, advisor, advisorUrl) {
+    var t = I18N[state.lang];
+    if (!advisor) return esc(inst);
+    var href = safeUrl(advisorUrl);
+    var advHtml = href
+      ? '<a href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' + esc(advisor) + '</a>'
+      : esc(advisor);
+    return (inst ? esc(inst) + ' · ' : '') + esc(t.advisor) + ': ' + advHtml;
+  }
+
   function renderOrgEntry(logoUrl, titleHtml, metaHtml, noteHtml) {
     var logoHref = safeUrl(logoUrl);
     return (
@@ -878,9 +888,9 @@
                 var loc = pick(ed.locationCn, ed.locationEn);
                 var inst = [pick(ed.institutionCn, ed.institutionEn), loc].filter(Boolean).join(' · ');
                 var note = pick(ed.noteCn, ed.noteEn);
-                var meta = inst + (ed.advisor ? ' · ' + t.advisor + ': ' + ed.advisor : '');
+                var metaHtml = renderAdvisorMeta(inst, ed.advisor, ed.advisorUrl);
                 return '<div class="timeline-row' + (safeUrl(ed.logoUrl) ? ' has-logo' : '') + '"><div class="timeline-period">' + esc(ed.period) + '</div>' +
-                  renderOrgEntry(ed.logoUrl, esc(pick(ed.degreeCn, ed.degreeEn)), esc(meta), note ? esc(note) : '') +
+                  renderOrgEntry(ed.logoUrl, esc(pick(ed.degreeCn, ed.degreeEn)), metaHtml, note ? esc(note) : '') +
                   '</div>';
               }).join('') +
               '</div></div>'
@@ -1293,9 +1303,9 @@
           var loc = pick(ed.locationCn, ed.locationEn);
           var inst = [pick(ed.institutionCn, ed.institutionEn), loc].filter(Boolean).join(' · ');
           var note = pick(ed.noteCn, ed.noteEn);
-          var meta = inst + (ed.advisor ? ' · ' + t.advisor + ': ' + ed.advisor : '');
+          var metaHtml = renderAdvisorMeta(inst, ed.advisor, ed.advisorUrl);
           return '<div class="timeline-row' + (safeUrl(ed.logoUrl) ? ' has-logo' : '') + '"><div class="timeline-period">' + esc(ed.period) + '</div>' +
-            renderOrgEntry(ed.logoUrl, esc(pick(ed.degreeCn, ed.degreeEn)), esc(meta), note ? esc(note) : '') +
+            renderOrgEntry(ed.logoUrl, esc(pick(ed.degreeCn, ed.degreeEn)), metaHtml, note ? esc(note) : '') +
             '</div>';
         }).join('') +
         '</div></section>'
@@ -1361,12 +1371,31 @@
   function renderTalks() {
     var t = I18N[state.lang];
     var prof = DATA.profile;
-    var bodyHtml = prof.talks.length
-      ? '<section class="ed-section"><div class="ed-heading"><h2>' + esc(t.talks) + '</h2></div><div class="timeline">' +
-        prof.talks.map(function (tk) {
-          return '<div class="timeline-row"><div class="timeline-period">' + esc(tk.date) + '</div><div><div class="timeline-title">' + esc(pick(tk.titleCn, tk.titleEn)) + '</div><div class="timeline-meta">' + esc(pick(tk.venueCn, tk.venueEn)) + '</div></div></div>';
-        }).join('') +
-        '</div></section>'
+    var byYear = new Map();
+    prof.talks.forEach(function (tk) {
+      var m = /(\d{4})/.exec(String(tk.date || ''));
+      var y = m ? Number(m[1]) : (state.lang === 'zh' ? '其他' : 'Other');
+      if (!byYear.has(y)) byYear.set(y, []);
+      byYear.get(y).push(tk);
+    });
+    var yearKeys = Array.from(byYear.keys()).sort(function (a, b) {
+      if (typeof a === 'number' && typeof b === 'number') return b - a;
+      if (typeof a === 'number') return -1;
+      if (typeof b === 'number') return 1;
+      return 0;
+    });
+
+    var bodyHtml = yearKeys.length
+      ? yearKeys.map(function (y) {
+          var list = byYear.get(y);
+          return (
+            '<section class="ed-section"><div class="ed-heading"><h2>' + esc(y) + '</h2></div><div class="timeline">' +
+            list.map(function (tk) {
+              return '<div class="timeline-row"><div class="timeline-period">' + esc(tk.date) + '</div><div><div class="timeline-title">' + esc(pick(tk.titleCn, tk.titleEn)) + '</div><div class="timeline-meta">' + esc(pick(tk.venueCn, tk.venueEn)) + '</div></div></div>';
+            }).join('') +
+            '</div></section>'
+          );
+        }).join('')
       : '<div class="empty-box">' + esc(t.noMatch) + '</div>';
 
     return (
