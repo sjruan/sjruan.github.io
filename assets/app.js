@@ -14,10 +14,9 @@
         patents: '专利',
         awards: '奖励',
         cv: '经历',
-        services: '服务',
         talks: '报告',
-        teaching: '教学',
-        people: '团队'
+        people: '团队',
+        'teaching-services': '教学与服务'
       },
       langSwitch: 'EN',
       themeLight: '浅色',
@@ -30,12 +29,12 @@
       newsSub: 'Recent News',
       selectedPubs: '代表性论文',
       selectedPubsSub: 'Selected Publications',
-      projectsSec: '科研项目',
-      projectsSub: 'Research Grants',
+      projectsSec: '代表性项目',
+      projectsSub: 'Selected Projects',
       eduExp: '教育与工作经历',
       eduExpSub: 'Education & Experience',
-      awardsSec: '荣誉与奖励',
-      awardsSub: 'Honors & Awards',
+      awardsSec: '奖励与荣誉',
+      awardsSub: 'Awards & Honors',
       servicesSec: '学术服务',
       servicesSub: 'Academic Services',
       teachingSec: '教学',
@@ -151,10 +150,9 @@
         patents: 'Patents',
         awards: 'Awards',
         cv: 'Experience',
-        services: 'Services',
         talks: 'Talks',
-        teaching: 'Teaching',
-        people: 'People'
+        people: 'People',
+        'teaching-services': 'Teaching & Services'
       },
       langSwitch: '中文',
       themeLight: 'Light',
@@ -167,11 +165,11 @@
       newsSub: 'Updates',
       selectedPubs: 'Selected Publications',
       selectedPubsSub: 'Highlights',
-      projectsSec: 'Research Grants',
-      projectsSub: 'Projects',
+      projectsSec: 'Selected Projects',
+      projectsSub: 'Grants',
       eduExp: 'Education & Experience',
       eduExpSub: 'Career',
-      awardsSec: 'Honors & Awards',
+      awardsSec: 'Awards & Honors',
       awardsSub: 'Recognition',
       servicesSec: 'Academic Services',
       servicesSub: 'Service',
@@ -326,7 +324,7 @@
   }
 
   function enabledTabs() {
-    var order = ['overview', 'publications', 'projects', 'patents', 'awards', 'cv', 'services', 'talks', 'teaching', 'people'];
+    var order = ['overview', 'publications', 'projects', 'patents', 'awards', 'cv', 'talks', 'people', 'teaching-services'];
     var hasData = {
       overview: true,
       publications: (DATA.papers.length + DATA.books.length) > 0,
@@ -334,10 +332,9 @@
       patents: (DATA.patents.length + DATA.standards.length) > 0,
       awards: (DATA.awards.length + DATA.honors.length) > 0,
       cv: (DATA.profile.education.length + DATA.profile.experience.length) > 0,
-      services: (DATA.profile.services.length + DATA.profile.memberships.length) > 0,
       talks: DATA.profile.talks.length > 0,
-      teaching: DATA.profile.teaching.length > 0,
-      people: DATA.profile.students.length > 0
+      people: DATA.profile.students.length > 0,
+      'teaching-services': (DATA.profile.teaching.length + DATA.profile.services.length + DATA.profile.memberships.length) > 0
     };
     return order.filter(function (id) {
       if (id === 'overview') return true;
@@ -347,6 +344,7 @@
 
   function readHashTab() {
     var raw = (window.location.hash || '').replace(/^#/, '').split('?')[0].trim();
+    if (raw === 'services' || raw === 'teaching') raw = 'teaching-services';
     var valid = enabledTabs();
     return valid.indexOf(raw) >= 0 ? raw : 'overview';
   }
@@ -717,14 +715,16 @@
     }).join('');
   }
 
-  function renderAdvisorMeta(inst, advisor, advisorUrl) {
+  function renderAdvisorMeta(inst, advisorCn, advisorEn, advisorUrl) {
     var t = I18N[state.lang];
-    if (!advisor) return esc(inst);
+    var adv = pick(advisorCn, advisorEn);
+    if (!adv) return esc(inst);
     var href = safeUrl(advisorUrl);
     var advHtml = href
-      ? '<a href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' + esc(advisor) + '</a>'
-      : esc(advisor);
-    return (inst ? esc(inst) + ' · ' : '') + esc(t.advisor) + ': ' + advHtml;
+      ? '<a href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' + esc(adv) + '</a>'
+      : esc(adv);
+    var sep = state.lang === 'zh' ? '：' : ': ';
+    return (inst ? esc(inst) + ' · ' : '') + esc(t.advisor) + sep + advHtml;
   }
 
   function renderOrgEntry(logoUrl, titleHtml, metaHtml, noteHtml) {
@@ -792,15 +792,19 @@
       selectedPapers = DATA.papers.slice(0, DATA.meta.selectedPaperLimit || 5);
     }
 
-    var overviewProjects = DATA.projects.slice(0, 8);
-    var overviewAwards = DATA.awards.slice(0, 5);
-    var overviewHonors = DATA.honors.slice(0, 5);
+    var overviewProjects = DATA.projects.filter(function (pr) {
+      return pr.level === '国家级';
+    });
+    var overviewAwards = DATA.awards.slice(0, 2);
+    var overviewHonors = DATA.honors.slice(0, 2);
     var hasOverviewAwards = overviewAwards.length > 0 || overviewHonors.length > 0;
     var hasEduExp = prof.experience.length > 0 || prof.education.length > 0;
     var overviewServices = (prof.services || []).filter(function (sv) {
-      return sv.group !== 'pc' && sv.group !== 'reviewer';
+      if (sv.group === 'pc' || sv.group === 'reviewer') return false;
+      if (serviceCategoryOf(sv) === 'committee' && serviceRoleRank('committee', sv) > 5) return false;
+      return true;
     });
-    var hasServices = overviewServices.length > 0 || (prof.memberships && prof.memberships.length > 0);
+    var hasServices = overviewServices.length > 0;
 
     return (
       '<section class="hero">' +
@@ -888,7 +892,7 @@
                 var loc = pick(ed.locationCn, ed.locationEn);
                 var inst = [pick(ed.institutionCn, ed.institutionEn), loc].filter(Boolean).join(' · ');
                 var note = pick(ed.noteCn, ed.noteEn);
-                var metaHtml = renderAdvisorMeta(inst, ed.advisor, ed.advisorUrl);
+                var metaHtml = renderAdvisorMeta(inst, ed.advisor, ed.advisorEn, ed.advisorUrl);
                 return '<div class="timeline-row' + (safeUrl(ed.logoUrl) ? ' has-logo' : '') + '"><div class="timeline-period">' + esc(ed.period) + '</div>' +
                   renderOrgEntry(ed.logoUrl, esc(pick(ed.degreeCn, ed.degreeEn)), metaHtml, note ? esc(note) : '') +
                   '</div>';
@@ -933,27 +937,18 @@
             : '') +
           '</div></section>'
         : '') +
-      /* 7. 学术服务（仅展示较高级别职务 + 学会会员；程序委员/期刊审稿人见全量服务页） */
+      /* 7. 学术服务（仅展示较高级别职务；程序委员/期刊审稿人/学会会员见全量教学与服务页） */
       (hasServices
         ? '<section class="ed-section"><div class="ed-heading"><h2>' + esc(t.servicesSec) + '</h2><div class="ed-sub">' + esc(t.servicesSub) + '</div>' +
-          '<button type="button" class="ed-more" data-nav="services">' + esc(t.viewAll) + ' →</button>' +
+          '<button type="button" class="ed-more" data-nav="teaching-services">' + esc(t.viewAll) + ' →</button>' +
           '</div><div>' +
-          (overviewServices.length ? renderServiceGroups(overviewServices, 'ed-subheading') : '') +
-          (prof.memberships && prof.memberships.length
-            ? '<div class="ed-subblock"><div class="ed-subheading">' + esc(t.memberships) + '</div><div class="interest-list" style="margin-top:0">' +
-              prof.memberships.map(function (m) {
-                var lv = pick(m.levelCn, m.levelEn);
-                var head = [m.org, lv].filter(Boolean).join(' ');
-                return '<span class="interest-pill">' + esc(head) + (m.memberId ? ': <span class="mono-code">' + esc(m.memberId) + '</span>' : '') + '</span>';
-              }).join('') +
-              '</div></div>'
-            : '') +
+          renderServiceGroups(overviewServices, 'ed-subheading') +
           '</div></section>'
         : '') +
       /* 8. 教学 */
       (prof.teaching.length
         ? '<section class="ed-section"><div class="ed-heading"><h2>' + esc(t.teachingSec) + '</h2><div class="ed-sub">' + esc(t.teachingSub) + '</div>' +
-          '<button type="button" class="ed-more" data-nav="teaching">' + esc(t.viewAll) + ' →</button>' +
+          '<button type="button" class="ed-more" data-nav="teaching-services">' + esc(t.viewAll) + ' →</button>' +
           '</div>' +
           '<div class="timeline">' +
           prof.teaching.map(renderTeachingRow).join('') +
@@ -1100,43 +1095,29 @@
 
   function renderProjects() {
     var t = I18N[state.lang];
-    var f = state.proj;
     var all = DATA.projects;
-    var q = f.q.trim().toLowerCase();
-    var filtered = all.filter(function (pr) {
-      if (f.kind !== 'all' && pr.kind !== f.kind) return false;
-      if (f.status === 'ongoing' && pr.ongoing === false) return false;
-      if (f.status === 'completed' && pr.ongoing !== false) return false;
-      if (f.piOnly && !pr.isPi) return false;
-      if (q && pr.searchText.indexOf(q) < 0) return false;
-      return true;
-    });
-    var ongoingCount = all.filter(function (pr) { return pr.ongoing !== false; }).length;
-    var completedCount = all.length - ongoingCount;
-    var researchCount = all.filter(function (pr) { return pr.kind === 'project'; }).length;
-    var teachingCount = all.filter(function (pr) { return pr.kind === 'teaching'; }).length;
+    var ongoing = all.filter(function (pr) { return pr.ongoing !== false; });
+    var completed = all.filter(function (pr) { return pr.ongoing === false; });
+    var sections = [];
+    if (ongoing.length) {
+      sections.push(
+        '<section class="ed-section"><div class="ed-heading"><h2>' + esc(t.ongoingProjects) + '</h2></div>' +
+        '<div class="project-list">' + ongoing.map(renderProjectRow).join('') + '</div></section>'
+      );
+    }
+    if (completed.length) {
+      sections.push(
+        '<section class="ed-section"><div class="ed-heading"><h2>' + esc(t.completedProjects) + '</h2></div>' +
+        '<div class="project-list">' + completed.map(renderProjectRow).join('') + '</div></section>'
+      );
+    }
 
     return (
       '<div class="page-head"><div>' +
       '<div class="page-breadcrumb"><button type="button" data-nav="overview">' + esc(t.home) + '</button> / ' + esc(t.tabs.projects) + '</div>' +
       '<h1 class="page-title">' + esc(t.tabs.projects) + '</h1>' +
       '</div></div>' +
-      '<div class="filter-panel">' +
-      '<div class="filter-row">' +
-      '<input id="proj-search" class="search-input" type="search" value="' + esc(f.q) + '" placeholder="' + esc(t.searchProjects) + '" />' +
-      '<span class="result-counter">' + esc(t.showing(filtered.length, all.length)) + '</span>' +
-      '</div>' +
-      '<div class="filter-row">' +
-      '<button type="button" class="pill-btn' + (f.status === 'all' ? ' active' : '') + '" data-proj-status="all">' + esc(t.all) + '</button>' +
-      (ongoingCount ? '<button type="button" class="pill-btn' + (f.status === 'ongoing' ? ' active' : '') + '" data-proj-status="ongoing">' + esc(t.ongoingProjects) + ' (' + ongoingCount + ')</button>' : '') +
-      (completedCount ? '<button type="button" class="pill-btn' + (f.status === 'completed' ? ' active' : '') + '" data-proj-status="completed">' + esc(t.completedProjects) + ' (' + completedCount + ')</button>' : '') +
-      (researchCount && teachingCount ? '<button type="button" class="pill-btn' + (f.kind === 'project' ? ' active' : '') + '" data-proj-kind="' + (f.kind === 'project' ? 'all' : 'project') + '">' + esc(t.researchProject) + '</button>' : '') +
-      (teachingCount ? '<button type="button" class="pill-btn' + (f.kind === 'teaching' ? ' active' : '') + '" data-proj-kind="' + (f.kind === 'teaching' ? 'all' : 'teaching') + '">' + esc(t.teachingProject) + '</button>' : '') +
-      '<button type="button" class="pill-btn' + (f.piOnly ? ' active' : '') + '" data-proj-pi="1">' + esc(t.piOnly) + '</button>' +
-      '</div></div>' +
-      (filtered.length
-        ? '<div style="margin-top:22px">' + renderProjectGroups(filtered) + '</div>'
-        : '<div class="empty-box">' + esc(t.noMatch) + '</div>')
+      (sections.length ? sections.join('') : '<div class="empty-box">' + esc(t.noMatch) + '</div>')
     );
   }
 
@@ -1303,7 +1284,7 @@
           var loc = pick(ed.locationCn, ed.locationEn);
           var inst = [pick(ed.institutionCn, ed.institutionEn), loc].filter(Boolean).join(' · ');
           var note = pick(ed.noteCn, ed.noteEn);
-          var metaHtml = renderAdvisorMeta(inst, ed.advisor, ed.advisorUrl);
+          var metaHtml = renderAdvisorMeta(inst, ed.advisor, ed.advisorEn, ed.advisorUrl);
           return '<div class="timeline-row' + (safeUrl(ed.logoUrl) ? ' has-logo' : '') + '"><div class="timeline-period">' + esc(ed.period) + '</div>' +
             renderOrgEntry(ed.logoUrl, esc(pick(ed.degreeCn, ed.degreeEn)), metaHtml, note ? esc(note) : '') +
             '</div>';
@@ -1321,10 +1302,18 @@
     );
   }
 
-  function renderServices() {
+  function renderTeachingServices() {
     var t = I18N[state.lang];
     var prof = DATA.profile;
     var sections = [];
+
+    if (prof.teaching.length) {
+      sections.push(
+        '<section class="ed-section"><div class="ed-heading"><h2>' + esc(t.teaching) + '</h2></div><div class="timeline">' +
+        prof.teaching.map(renderTeachingRow).join('') +
+        '</div></section>'
+      );
+    }
 
     if (prof.services.length) {
       var order = ['committee', 'journal', 'conference'];
@@ -1361,8 +1350,8 @@
 
     return (
       '<div class="page-head"><div>' +
-      '<div class="page-breadcrumb"><button type="button" data-nav="overview">' + esc(t.home) + '</button> / ' + esc(t.tabs.services) + '</div>' +
-      '<h1 class="page-title">' + esc(t.tabs.services) + '</h1>' +
+      '<div class="page-breadcrumb"><button type="button" data-nav="overview">' + esc(t.home) + '</button> / ' + esc(t.tabs['teaching-services']) + '</div>' +
+      '<h1 class="page-title">' + esc(t.tabs['teaching-services']) + '</h1>' +
       '</div></div>' +
       (sections.length ? sections.join('') : '<div class="empty-box">' + esc(t.noMatch) + '</div>')
     );
@@ -1402,24 +1391,6 @@
       '<div class="page-head"><div>' +
       '<div class="page-breadcrumb"><button type="button" data-nav="overview">' + esc(t.home) + '</button> / ' + esc(t.tabs.talks) + '</div>' +
       '<h1 class="page-title">' + esc(t.tabs.talks) + '</h1>' +
-      '</div></div>' +
-      bodyHtml
-    );
-  }
-
-  function renderTeaching() {
-    var t = I18N[state.lang];
-    var prof = DATA.profile;
-    var bodyHtml = prof.teaching.length
-      ? '<section class="ed-section"><div class="ed-heading"><h2>' + esc(t.teaching) + '</h2></div><div class="timeline">' +
-        prof.teaching.map(renderTeachingRow).join('') +
-        '</div></section>'
-      : '<div class="empty-box">' + esc(t.noMatch) + '</div>';
-
-    return (
-      '<div class="page-head"><div>' +
-      '<div class="page-breadcrumb"><button type="button" data-nav="overview">' + esc(t.home) + '</button> / ' + esc(t.tabs.teaching) + '</div>' +
-      '<h1 class="page-title">' + esc(t.tabs.teaching) + '</h1>' +
       '</div></div>' +
       bodyHtml
     );
@@ -1499,10 +1470,9 @@
     else if (state.tab === 'patents') bodyHtml = renderPatents();
     else if (state.tab === 'awards') bodyHtml = renderAwards();
     else if (state.tab === 'cv') bodyHtml = renderCv();
-    else if (state.tab === 'services') bodyHtml = renderServices();
     else if (state.tab === 'talks') bodyHtml = renderTalks();
-    else if (state.tab === 'teaching') bodyHtml = renderTeaching();
     else if (state.tab === 'people') bodyHtml = renderPeople();
+    else if (state.tab === 'teaching-services') bodyHtml = renderTeachingServices();
 
     var focusId = document.activeElement && document.activeElement.id;
     var selStart = focusId && document.activeElement.selectionStart;
@@ -1642,18 +1612,6 @@
         state.pub = { q: '', type: 'all', role: false, selected: false, awards: false, tier: 'all', year: 'all' };
         render();
       });
-    });
-
-    var projSearch = document.getElementById('proj-search');
-    if (projSearch) projSearch.addEventListener('input', function () { state.proj.q = projSearch.value; render(); });
-    root.querySelectorAll('[data-proj-status]').forEach(function (el) {
-      el.addEventListener('click', function () { state.proj.status = el.getAttribute('data-proj-status'); render(); });
-    });
-    root.querySelectorAll('[data-proj-kind]').forEach(function (el) {
-      el.addEventListener('click', function () { state.proj.kind = el.getAttribute('data-proj-kind'); render(); });
-    });
-    root.querySelectorAll('[data-proj-pi]').forEach(function (el) {
-      el.addEventListener('click', function () { state.proj.piOnly = !state.proj.piOnly; render(); });
     });
 
     var patSearch = document.getElementById('pat-search');
