@@ -696,7 +696,7 @@
 
   function renderServiceGroups(list, headingCls) {
     var t = I18N[state.lang];
-    var order = ['committee', 'journal', 'conference', 'expert'];
+    var order = ['committee', 'journal', 'conference'];
     var cls = headingCls || 'ed-subheading';
     return order.map(function (cat) {
       var items = list
@@ -1317,7 +1317,7 @@
     var sections = [];
 
     if (prof.services.length) {
-      var order = ['committee', 'journal', 'conference', 'expert'];
+      var order = ['committee', 'journal', 'conference'];
       order.forEach(function (cat) {
         var items = prof.services
           .map(function (sv, idx) { return { sv: sv, idx: idx }; })
