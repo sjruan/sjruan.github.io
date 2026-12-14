@@ -30,7 +30,7 @@
       selectedPubs: '代表性论文',
       selectedPubsSub: 'Selected Publications',
       projectsSec: '代表性项目',
-      projectsSub: 'Selected Projects',
+      projectsSub: 'Selected Grants',
       eduExp: '教育与工作经历',
       eduExpSub: 'Education & Experience',
       awardsSec: '奖励与荣誉',
@@ -146,7 +146,7 @@
       tabs: {
         overview: 'Overview',
         publications: 'Publications',
-        projects: 'Projects',
+        projects: 'Grants',
         patents: 'Patents',
         awards: 'Awards',
         cv: 'Experience',
@@ -165,8 +165,8 @@
       newsSub: 'Updates',
       selectedPubs: 'Selected Publications',
       selectedPubsSub: 'Highlights',
-      projectsSec: 'Selected Projects',
-      projectsSub: 'Grants',
+      projectsSec: 'Selected Grants',
+      projectsSub: 'Funding',
       eduExp: 'Education & Experience',
       eduExpSub: 'Career',
       awardsSec: 'Awards & Honors',
@@ -205,10 +205,10 @@
       copyBib: 'Copy BibTeX',
       close: 'Close',
       noMatch: 'No records match the current filter.',
-      researchProject: 'Research',
-      teachingProject: 'Teaching',
-      ongoingProjects: 'Ongoing Projects',
-      completedProjects: 'Completed Projects',
+      researchProject: 'Research Grant',
+      teachingProject: 'Teaching Grant',
+      ongoingProjects: 'Ongoing Grants',
+      completedProjects: 'Completed Grants',
       grantNoPrefix: 'Grant No. ',
       piOnly: 'PI Only',
       piBadge: 'PI',
@@ -226,7 +226,7 @@
       colDate: 'Date',
       colRank: 'Rank',
       colRole: 'Role',
-      colFunder: 'Project & Funder',
+      colFunder: 'Grant & Funder',
       colProjectNo: 'Grant No.',
       colPeriod: 'Period',
       education: 'Education',
@@ -271,7 +271,7 @@
       kpiLabels: {
         papers: 'Publications',
         topPapers: 'Top-Tier Papers',
-        projects: 'Grants & Projects',
+        projects: 'Grants',
         patents: 'Patents',
         awards: 'Awards & Honors',
         software: 'Software Copyrights',
@@ -365,7 +365,9 @@
   function applyTheme() {
     document.documentElement.setAttribute('data-theme', state.colorTheme);
     document.documentElement.setAttribute('lang', state.lang === 'zh' ? 'zh-CN' : 'en');
-    document.title = pick(DATA.person.nameCn, DATA.person.nameEn) + ' · ' + (state.lang === 'zh' ? '个人学术主页' : 'Academic Homepage');
+    var nameEn = (DATA.person.nameEn || '').trim();
+    var nameCn = (DATA.person.nameCn || '').trim();
+    document.title = (nameEn && nameCn) ? (nameEn + ' (' + nameCn + ')') : (nameEn || nameCn || 'Academic Homepage');
   }
 
   function showToast(msg) {
@@ -423,12 +425,10 @@
     var t = I18N[state.lang];
     var tabs = enabledTabs();
     var brandName = pick(DATA.person.nameCn, DATA.person.nameEn);
-    var brandSub = pick(DATA.person.orgCn, DATA.person.orgEn);
     return (
       '<header class="topbar"><div class="container topbar-inner">' +
       '<a class="brand" href="#overview" data-nav="overview">' +
       '<span class="brand-name">' + esc(brandName) + '</span>' +
-      (brandSub ? '<span class="brand-sub">' + esc(brandSub) + '</span>' : '') +
       '</a>' +
       '<nav class="nav-tabs" aria-label="Primary">' +
       tabs.map(function (id) {
@@ -503,7 +503,8 @@
 
   function renderProjectRow(pr) {
     var t = I18N[state.lang];
-    var funder = [pr.source, pr.category].filter(Boolean).join(' · ');
+    var title = pick(pr.title, pr.titleEn);
+    var funder = [pick(pr.source, pr.sourceEn), pick(pr.category, pr.categoryEn)].filter(Boolean).join(' · ');
     var projectNoText = pr.projectNo ? pr.projectNo : '—';
     var periodText = pr.period || pr.year || '—';
     var roleText = pr.isPi ? t.piBadge : t.memberBadge;
@@ -511,7 +512,7 @@
       '<div class="project-row">' +
       '<div class="project-col-main">' +
       '<div class="project-title-line">' +
-      '<span class="project-title">' + esc(pr.title) + '</span>' +
+      '<span class="project-title">' + esc(title) + '</span>' +
       (pr.kind === 'teaching' ? '<span class="badge badge-teal">' + esc(t.teachingProject) + '</span>' : '') +
       '</div>' +
       (funder ? '<div class="project-col-funder">' + esc(funder) + '</div>' : '') +
@@ -527,25 +528,16 @@
     var t = I18N[state.lang];
     var ongoing = list.filter(function (pr) { return pr.ongoing !== false; });
     var completed = list.filter(function (pr) { return pr.ongoing === false; });
-    var gridHead =
-      '<div class="project-grid-head" aria-hidden="true">' +
-      '<span>' + esc(t.colFunder) + '</span>' +
-      '<span>' + esc(t.colProjectNo) + '</span>' +
-      '<span>' + esc(t.colPeriod) + '</span>' +
-      '<span>' + esc(t.colRole) + '</span>' +
-      '</div>';
     var blocks = [];
     if (ongoing.length) {
       blocks.push(
         '<div class="ed-subblock"><div class="ed-subheading">' + esc(t.ongoingProjects) + (showCount === false ? '' : ' (' + ongoing.length + ')') + '</div>' +
-        gridHead +
         '<div class="project-list">' + ongoing.map(renderProjectRow).join('') + '</div></div>'
       );
     }
     if (completed.length) {
       blocks.push(
         '<div class="ed-subblock"><div class="ed-subheading">' + esc(t.completedProjects) + (showCount === false ? '' : ' (' + completed.length + ')') + '</div>' +
-        gridHead +
         '<div class="project-list">' + completed.map(renderProjectRow).join('') + '</div></div>'
       );
     }
@@ -606,12 +598,31 @@
     };
   }
 
+  function localizePeriod(raw) {
+    var s = String(raw || '').trim();
+    if (!s) return '';
+    if (state.lang === 'zh') {
+      return s.replace(/\bPresent\b/gi, '至今');
+    }
+    var seasonMap = { '春': 'Spring', '夏': 'Summer', '秋': 'Fall', '冬': 'Winter' };
+    var mSeason = /^(\d{4})\s*年\s*([春夏秋冬])(起)?$/.exec(s);
+    if (mSeason) {
+      return seasonMap[mSeason[2]] + ' ' + mSeason[1] + (mSeason[3] ? ' – Present' : '');
+    }
+    return s
+      .replace(/至今/g, 'Present')
+      .replace(/(\d{4}(?:\.\d{1,2})?)\s*年?起$/, '$1 – Present')
+      .replace(/(\d{4})\s*年\s*(\d{1,2})\s*月/g, function (_, y, m) {
+        return y + '.' + (m.length === 1 ? '0' + m : m);
+      });
+  }
+
   function renderTeachingRow(tc) {
     var parsed = parseTeachingItem(tc);
     var org = pick(tc.orgCn, tc.orgEn);
     return (
       '<div class="teaching-row">' +
-      '<div class="timeline-period">' + esc(tc.period) + '</div>' +
+      '<div class="timeline-period">' + esc(localizePeriod(tc.period)) + '</div>' +
       '<div class="teaching-main">' +
       '<div class="timeline-title">' + esc(parsed.title) + '</div>' +
       (org ? '<div class="timeline-meta">' + esc(org) + '</div>' : '') +
@@ -676,12 +687,58 @@
     return 99;
   }
 
-  function renderServiceItemRow(cat, sv) {
+  function mergeServicesByRole(cat, entries) {
+    var groups = [];
+    var groupByKey = {};
+    var includeYears = cat === 'conference';
+    var sep = (state.lang === 'zh' && (cat === 'committee' || cat === 'expert')) ? '、' : ', ';
+
+    entries.forEach(function (entry) {
+      var sv = entry.sv;
+      var role = pick(sv.roleCn, sv.roleEn).trim();
+      var roleKey = (role || String(sv.roleCn || sv.roleEn || '')).trim().toLowerCase();
+      var g = groupByKey[roleKey];
+      if (!g) {
+        g = {
+          role: role,
+          roleCn: String(sv.roleCn || '').trim(),
+          venues: [],
+          venueMap: {}
+        };
+        groupByKey[roleKey] = g;
+        groups.push(g);
+      }
+      var rawVenue = pick(sv.venue, sv.venueEn).trim();
+      var cleanVenue = includeYears ? rawVenue : stripServiceYears(rawVenue);
+      if (!cleanVenue) return;
+      var vKey = cleanVenue.toLowerCase();
+      var vEntry = g.venueMap[vKey];
+      if (!vEntry) {
+        vEntry = { venue: cleanVenue, years: [] };
+        g.venueMap[vKey] = vEntry;
+        g.venues.push(vEntry);
+      }
+      var yr = includeYears ? String(sv.years || '').trim() : '';
+      if (yr && cleanVenue.indexOf(yr) < 0 && vEntry.years.indexOf(yr) < 0) {
+        vEntry.years.push(yr);
+      }
+    });
+
+    return groups.map(function (g) {
+      var venueText = g.venues.map(function (v) {
+        var sortedYears = v.years.slice().sort(function (a, b) { return a.localeCompare(b); });
+        return sortedYears.length ? v.venue + ' (' + sortedYears.join(', ') + ')' : v.venue;
+      }).join(sep);
+      return { role: g.role, roleCn: g.roleCn, venue: venueText };
+    }).filter(function (row) { return Boolean(row.venue); });
+  }
+
+  function renderServiceItemRow(cat, merged) {
     var t = I18N[state.lang];
-    var role = pick(sv.roleCn, sv.roleEn);
-    var venue = stripServiceYears(sv.venue);
+    var role = merged.role;
+    var venue = merged.venue;
     var catLabel = t.serviceCategories[cat] || '';
-    if (cat === 'expert' && (!role || role === catLabel || String(sv.roleCn || '').trim() === '专家库专家')) {
+    if (cat === 'expert' && (!role || role === catLabel || merged.roleCn === '专家库专家')) {
       return '<div class="service-row" style="grid-template-columns:1fr"><div class="service-venue">' + esc(venue) + '</div></div>';
     }
     return (
@@ -705,36 +762,41 @@
           var rb = serviceRoleRank(cat, b.sv);
           return ra !== rb ? ra - rb : a.idx - b.idx;
         });
-      if (!items.length) return '';
+      var merged = mergeServicesByRole(cat, items);
+      if (!merged.length) return '';
       return (
         '<div class="ed-subblock"><div class="' + cls + '">' + esc(t.serviceCategories[cat] || cat) + '</div>' +
         '<div class="timeline">' +
-        items.map(function (entry) { return renderServiceItemRow(cat, entry.sv); }).join('') +
+        merged.map(function (row) { return renderServiceItemRow(cat, row); }).join('') +
         '</div></div>'
       );
     }).join('');
   }
 
-  function renderAdvisorMeta(inst, advisorCn, advisorEn, advisorUrl) {
+  function renderAdvisorHtml(advisorCn, advisorEn, advisorUrl) {
     var t = I18N[state.lang];
     var adv = pick(advisorCn, advisorEn);
-    if (!adv) return esc(inst);
+    if (!adv) return '';
     var href = safeUrl(advisorUrl);
     var advHtml = href
       ? '<a href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' + esc(adv) + '</a>'
       : esc(adv);
     var sep = state.lang === 'zh' ? '：' : ': ';
-    return (inst ? esc(inst) + ' · ' : '') + esc(t.advisor) + sep + advHtml;
+    return esc(t.advisor) + sep + advHtml;
   }
 
-  function renderOrgEntry(logoUrl, titleHtml, metaHtml, noteHtml) {
+  function renderOrgEntry(logoUrl, titleHtml, locText, metaHtml, subMetaHtml, noteHtml) {
     var logoHref = safeUrl(logoUrl);
     return (
       '<div class="org-entry">' +
       (logoHref ? '<div class="org-logo-box"><img src="' + esc(logoHref) + '" alt="" loading="lazy" /></div>' : '') +
       '<div class="org-entry-body">' +
+      '<div class="org-entry-head">' +
       '<div class="timeline-title">' + titleHtml + '</div>' +
+      (locText ? '<div class="org-entry-loc">' + esc(locText) + '</div>' : '') +
+      '</div>' +
       (metaHtml ? '<div class="timeline-meta">' + metaHtml + '</div>' : '') +
+      (subMetaHtml ? '<div class="timeline-meta">' + subMetaHtml + '</div>' : '') +
       (noteHtml ? '<div class="timeline-note">' + noteHtml + '</div>' : '') +
       '</div></div>'
     );
@@ -768,10 +830,10 @@
     var linksHtml = [];
     if (prof.links.homepage) linksHtml.push('<a class="link-btn" href="' + esc(safeUrl(prof.links.homepage)) + '" target="_blank" rel="noopener noreferrer">' + (state.lang === 'zh' ? '学校主页' : 'Institutional Page') + ' ↗</a>');
     if (prof.links.scholar) linksHtml.push('<a class="link-btn" href="' + esc(safeUrl(prof.links.scholar)) + '" target="_blank" rel="noopener noreferrer">Google Scholar ↗</a>');
+    if (prof.links.dblp) linksHtml.push('<a class="link-btn" href="' + esc(safeUrl(prof.links.dblp)) + '" target="_blank" rel="noopener noreferrer">DBLP ↗</a>');
     if (prof.links.github) linksHtml.push('<a class="link-btn" href="' + esc(safeUrl(prof.links.github)) + '" target="_blank" rel="noopener noreferrer">GitHub ↗</a>');
     if (prof.links.cvCnUrl) linksHtml.push('<a class="link-btn" href="' + esc(safeUrl(prof.links.cvCnUrl)) + '" target="_blank" rel="noopener noreferrer">' + esc(t.cvCn) + ' ↗</a>');
     if (prof.links.cvEnUrl) linksHtml.push('<a class="link-btn" href="' + esc(safeUrl(prof.links.cvEnUrl)) + '" target="_blank" rel="noopener noreferrer">' + esc(t.cvEn) + ' ↗</a>');
-    if (prof.links.dblp) linksHtml.push('<a class="link-btn" href="' + esc(safeUrl(prof.links.dblp)) + '" target="_blank" rel="noopener noreferrer">DBLP ↗</a>');
     (prof.links.custom || []).forEach(function (cl) {
       var u = safeUrl(cl.url);
       if (!u) return;
@@ -861,7 +923,7 @@
           (DATA.papers.length > 0 ? '<button type="button" class="ed-more" data-nav="publications">' + esc(t.viewAll) + ' →</button>' : '') +
           '</div><div><ul class="pub-list">' +
           selectedPapers.map(function (paper) { return renderPaperItem(paper); }).join('') +
-          '</ul><div class="pub-legend">' + esc(t.pubLegend) + '</div></div></section>'
+          '</ul></div></section>'
         : '') +
       /* 4. 科研项目（在研 / 已完成） */
       (overviewProjects.length
@@ -878,10 +940,10 @@
             ? '<div class="ed-subblock"><div class="ed-subheading">' + esc(t.experience) + '</div><div class="timeline">' +
               prof.experience.map(function (ex) {
                 var loc = pick(ex.locationCn, ex.locationEn);
-                var org = [pick(ex.orgCn, ex.orgEn), loc].filter(Boolean).join(' · ');
+                var org = pick(ex.orgCn, ex.orgEn);
                 var note = pick(ex.noteCn, ex.noteEn);
-                return '<div class="timeline-row' + (safeUrl(ex.logoUrl) ? ' has-logo' : '') + '"><div class="timeline-period">' + esc(ex.period) + '</div>' +
-                  renderOrgEntry(ex.logoUrl, esc(pick(ex.roleCn, ex.roleEn)), esc(org), note ? esc(note) : '') +
+                return '<div class="timeline-row' + (safeUrl(ex.logoUrl) ? ' has-logo' : '') + '"><div class="timeline-period">' + esc(localizePeriod(ex.period)) + '</div>' +
+                  renderOrgEntry(ex.logoUrl, esc(pick(ex.roleCn, ex.roleEn)), loc, esc(org), '', note ? esc(note) : '') +
                   '</div>';
               }).join('') +
               '</div></div>'
@@ -890,11 +952,11 @@
             ? '<div class="ed-subblock"><div class="ed-subheading">' + esc(t.education) + '</div><div class="timeline">' +
               prof.education.map(function (ed) {
                 var loc = pick(ed.locationCn, ed.locationEn);
-                var inst = [pick(ed.institutionCn, ed.institutionEn), loc].filter(Boolean).join(' · ');
+                var inst = pick(ed.institutionCn, ed.institutionEn);
                 var note = pick(ed.noteCn, ed.noteEn);
-                var metaHtml = renderAdvisorMeta(inst, ed.advisor, ed.advisorEn, ed.advisorUrl);
-                return '<div class="timeline-row' + (safeUrl(ed.logoUrl) ? ' has-logo' : '') + '"><div class="timeline-period">' + esc(ed.period) + '</div>' +
-                  renderOrgEntry(ed.logoUrl, esc(pick(ed.degreeCn, ed.degreeEn)), metaHtml, note ? esc(note) : '') +
+                var advisorHtml = renderAdvisorHtml(ed.advisor, ed.advisorEn, ed.advisorUrl);
+                return '<div class="timeline-row' + (safeUrl(ed.logoUrl) ? ' has-logo' : '') + '"><div class="timeline-period">' + esc(localizePeriod(ed.period)) + '</div>' +
+                  renderOrgEntry(ed.logoUrl, esc(pick(ed.degreeCn, ed.degreeEn)), loc, esc(inst), advisorHtml, note ? esc(note) : '') +
                   '</div>';
               }).join('') +
               '</div></div>'
@@ -909,12 +971,15 @@
           (overviewAwards.length
             ? '<div class="ed-subblock"><div class="ed-subheading">' + esc(t.award) + '</div><div class="timeline">' +
               overviewAwards.map(function (aw) {
-                var leftMeta = [aw.projectName && aw.projectName !== aw.displayTitle ? aw.projectName : '', aw.org].filter(Boolean).join(' · ');
+                var awTitle = pick(aw.displayTitle, aw.displayTitleEn);
+                var awProj = pick(aw.projectName, aw.projectNameEn);
+                var awOrg = pick(aw.org, aw.orgEn);
+                var leftMeta = [awProj && awProj !== awTitle ? awProj : '', awOrg].filter(Boolean).join(' · ');
                 var isAdvisor = aw.rankText === '指导教师';
                 return (
                   '<div class="timeline-row">' +
                   '<div class="timeline-period">' + esc(aw.date || aw.year || '—') + '</div>' +
-                  '<div><div class="entry-head-line"><span class="timeline-title">' + esc(aw.displayTitle) + '</span>' +
+                  '<div><div class="entry-head-line"><span class="timeline-title">' + esc(awTitle) + '</span>' +
                   (isAdvisor ? '<span class="badge badge-teal">' + esc(t.awardAdvisorBadge) + '</span>' : '') +
                   '</div>' +
                   (leftMeta ? '<div class="timeline-meta">' + esc(leftMeta) + '</div>' : '') +
@@ -926,11 +991,13 @@
           (overviewHonors.length
             ? '<div class="ed-subblock"><div class="ed-subheading">' + esc(t.honor) + '</div><div class="timeline">' +
               overviewHonors.map(function (h) {
+                var hTitle = pick(h.displayTitle, h.displayTitleEn);
+                var hOrg = pick(h.org, h.orgEn);
                 return (
                   '<div class="timeline-row">' +
                   '<div class="timeline-period">' + esc(h.date || h.year || '—') + '</div>' +
-                  '<div><div class="timeline-title">' + esc(h.displayTitle) + '</div>' +
-                  (h.org ? '<div class="timeline-meta">' + esc(h.org) + '</div>' : '') + '</div></div>'
+                  '<div><div class="timeline-title">' + esc(hTitle) + '</div>' +
+                  (hOrg ? '<div class="timeline-meta">' + esc(hOrg) + '</div>' : '') + '</div></div>'
                 );
               }).join('') +
               '</div></div>'
@@ -992,35 +1059,50 @@
       return true;
     });
 
+    function localizeBookType(raw) {
+      var v = String(raw || '').trim();
+      if (!v || state.lang === 'zh') return v;
+      if (v === '教材') return 'Textbook';
+      if (v === '译著') return 'Translation';
+      if (v === '专著') return 'Monograph';
+      return v;
+    }
+
     // 书籍区永远全量展示，不受下方论文检索与筛选影响
     var booksHtml = allBooks.length
       ? '<section class="pub-major-section">' +
         '<h2 class="pub-major-heading">' + esc(t.booksSection) + '<span>' + esc(t.booksSub) + ' · ' + allBooks.length + '</span></h2>' +
         '<div class="book-grid">' +
         allBooks.map(function (b) {
+          var bTitle = pick(b.title, b.titleEn);
+          var bPub = pick(b.publisher, b.publisherEn);
+          var bType = localizeBookType(b.bookType);
           var coverHref = safeUrl(b.coverUrl);
           var coverHtml = coverHref
-            ? '<img src="' + esc(coverHref) + '" alt="' + esc(b.title) + '" loading="lazy" />'
+            ? '<img src="' + esc(coverHref) + '" alt="' + esc(bTitle) + '" loading="lazy" />'
             : '<div class="book-cover-fallback">' +
-              '<div class="book-cover-fallback-title">' + esc(b.title) + '</div>' +
-              (b.publisher ? '<div class="book-cover-fallback-pub">' + esc(b.publisher) + '</div>' : '') +
+              '<div class="book-cover-fallback-title">' + esc(bTitle) + '</div>' +
+              (bPub ? '<div class="book-cover-fallback-pub">' + esc(bPub) + '</div>' : '') +
               '</div>';
-          var authorsHtml = (b.authorList && b.authorList.length)
-            ? b.authorList.map(function (a) {
+          var chosenAuthorList = state.lang === 'en' && b.authorListEn && b.authorListEn.length
+            ? b.authorListEn
+            : b.authorList;
+          var authorsHtml = (chosenAuthorList && chosenAuthorList.length)
+            ? chosenAuthorList.map(function (a) {
                 return a.isSelf ? '<span class="author-self">' + esc(a.name) + '</span>' : esc(a.name);
               }).join(state.lang === 'zh' ? '、' : ', ')
-            : esc(b.authors || '');
+            : esc(pick(b.authors, b.authorsEn));
           return (
             '<article class="book-card">' +
             '<div class="book-cover">' + coverHtml + '</div>' +
             '<div class="book-info">' +
             '<div class="book-meta-top">' +
-            (b.bookType ? '<span class="badge badge-teal">' + esc(b.bookType) + '</span>' : '') +
+            (bType ? '<span class="badge badge-teal">' + esc(bType) + '</span>' : '') +
             (b.date || b.year ? '<span class="book-year">' + esc(b.date || b.year) + '</span>' : '') +
             '</div>' +
-            '<div class="book-title">' + esc(b.title) + '</div>' +
+            '<div class="book-title">' + esc(bTitle) + '</div>' +
             (authorsHtml ? '<div class="book-authors">' + authorsHtml + '</div>' : '') +
-            (b.publisher ? '<div class="book-publisher">' + esc(b.publisher) + '</div>' : '') +
+            (bPub ? '<div class="book-publisher">' + esc(bPub) + '</div>' : '') +
             '</div>' +
             '</article>'
           );
@@ -1206,12 +1288,15 @@
         '<h2 class="awards-col-heading">' + esc(t.award) + '</h2>' +
         '<div>' +
         DATA.awards.map(function (a) {
-          var leftOrg = [a.projectName && a.projectName !== a.displayTitle ? a.projectName : '', a.org].filter(Boolean).join(' · ');
+          var aTitle = pick(a.displayTitle, a.displayTitleEn);
+          var aProj = pick(a.projectName, a.projectNameEn);
+          var aOrg = pick(a.org, a.orgEn);
+          var leftOrg = [aProj && aProj !== aTitle ? aProj : '', aOrg].filter(Boolean).join(' · ');
           var dateStr = a.date || a.year || '—';
           var isAdvisor = a.rankText === '指导教师';
           return (
             '<div class="award-entry">' +
-            '<div class="award-entry-title"><span>' + esc(a.displayTitle) + '</span>' +
+            '<div class="award-entry-title"><span>' + esc(aTitle) + '</span>' +
             (isAdvisor ? '<span class="badge badge-teal">' + esc(t.awardAdvisorBadge) + '</span>' : '') +
             '</div>' +
             '<div class="award-sub-grid is-honor">' +
@@ -1231,12 +1316,14 @@
         '<h2 class="awards-col-heading">' + esc(t.honor) + '</h2>' +
         '<div>' +
         DATA.honors.map(function (h) {
+          var hTitle = pick(h.displayTitle, h.displayTitleEn);
+          var hOrg = pick(h.org, h.orgEn);
           var dateStr = h.date || h.year || '—';
           return (
             '<div class="award-entry">' +
-            '<div class="award-entry-title"><span>' + esc(h.displayTitle) + '</span></div>' +
+            '<div class="award-entry-title"><span>' + esc(hTitle) + '</span></div>' +
             '<div class="award-sub-grid is-honor">' +
-            '<span class="award-sub-org">' + esc(h.org || '—') + '</span>' +
+            '<span class="award-sub-org">' + esc(hOrg || '—') + '</span>' +
             '<span class="award-sub-date">' + esc(dateStr) + '</span>' +
             '</div>' +
             '</div>'
@@ -1267,10 +1354,10 @@
         '<section class="ed-section"><div class="ed-heading"><h2>' + esc(t.experience) + '</h2></div><div class="timeline">' +
         prof.experience.map(function (ex) {
           var loc = pick(ex.locationCn, ex.locationEn);
-          var org = [pick(ex.orgCn, ex.orgEn), loc].filter(Boolean).join(' · ');
+          var org = pick(ex.orgCn, ex.orgEn);
           var note = pick(ex.noteCn, ex.noteEn);
-          return '<div class="timeline-row' + (safeUrl(ex.logoUrl) ? ' has-logo' : '') + '"><div class="timeline-period">' + esc(ex.period) + '</div>' +
-            renderOrgEntry(ex.logoUrl, esc(pick(ex.roleCn, ex.roleEn)), esc(org), note ? esc(note) : '') +
+          return '<div class="timeline-row' + (safeUrl(ex.logoUrl) ? ' has-logo' : '') + '"><div class="timeline-period">' + esc(localizePeriod(ex.period)) + '</div>' +
+            renderOrgEntry(ex.logoUrl, esc(pick(ex.roleCn, ex.roleEn)), loc, esc(org), '', note ? esc(note) : '') +
             '</div>';
         }).join('') +
         '</div></section>'
@@ -1282,11 +1369,11 @@
         '<section class="ed-section"><div class="ed-heading"><h2>' + esc(t.education) + '</h2></div><div class="timeline">' +
         prof.education.map(function (ed) {
           var loc = pick(ed.locationCn, ed.locationEn);
-          var inst = [pick(ed.institutionCn, ed.institutionEn), loc].filter(Boolean).join(' · ');
+          var inst = pick(ed.institutionCn, ed.institutionEn);
           var note = pick(ed.noteCn, ed.noteEn);
-          var metaHtml = renderAdvisorMeta(inst, ed.advisor, ed.advisorEn, ed.advisorUrl);
-          return '<div class="timeline-row' + (safeUrl(ed.logoUrl) ? ' has-logo' : '') + '"><div class="timeline-period">' + esc(ed.period) + '</div>' +
-            renderOrgEntry(ed.logoUrl, esc(pick(ed.degreeCn, ed.degreeEn)), metaHtml, note ? esc(note) : '') +
+          var advisorHtml = renderAdvisorHtml(ed.advisor, ed.advisorEn, ed.advisorUrl);
+          return '<div class="timeline-row' + (safeUrl(ed.logoUrl) ? ' has-logo' : '') + '"><div class="timeline-period">' + esc(localizePeriod(ed.period)) + '</div>' +
+            renderOrgEntry(ed.logoUrl, esc(pick(ed.degreeCn, ed.degreeEn)), loc, esc(inst), advisorHtml, note ? esc(note) : '') +
             '</div>';
         }).join('') +
         '</div></section>'
@@ -1326,11 +1413,12 @@
             var rb = serviceRoleRank(cat, b.sv);
             return ra !== rb ? ra - rb : a.idx - b.idx;
           });
-        if (!items.length) return;
+        var merged = mergeServicesByRole(cat, items);
+        if (!merged.length) return;
         sections.push(
           '<section class="ed-section"><div class="ed-heading"><h2>' + esc(t.serviceCategories[cat] || cat) + '</h2></div>' +
           '<div class="timeline">' +
-          items.map(function (entry) { return renderServiceItemRow(cat, entry.sv); }).join('') +
+          merged.map(function (row) { return renderServiceItemRow(cat, row); }).join('') +
           '</div></section>'
         );
       });
@@ -1380,7 +1468,19 @@
           return (
             '<section class="ed-section"><div class="ed-heading"><h2>' + esc(y) + '</h2></div><div class="timeline">' +
             list.map(function (tk) {
-              return '<div class="timeline-row"><div class="timeline-period">' + esc(tk.date) + '</div><div><div class="timeline-title">' + esc(pick(tk.titleCn, tk.titleEn)) + '</div><div class="timeline-meta">' + esc(pick(tk.venueCn, tk.venueEn)) + '</div></div></div>';
+              var loc = pick(tk.locationCn, tk.locationEn);
+              var venue = pick(tk.venueCn, tk.venueEn);
+              return (
+                '<div class="timeline-row">' +
+                '<div class="timeline-period">' + esc(tk.date) + '</div>' +
+                '<div class="org-entry-body">' +
+                '<div class="org-entry-head">' +
+                '<div class="timeline-title">' + esc(pick(tk.titleCn, tk.titleEn)) + '</div>' +
+                (loc ? '<div class="org-entry-loc">' + esc(loc) + '</div>' : '') +
+                '</div>' +
+                (venue ? '<div class="timeline-meta">' + esc(venue) + '</div>' : '') +
+                '</div></div>'
+              );
             }).join('') +
             '</div></section>'
           );

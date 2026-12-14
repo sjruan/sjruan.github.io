@@ -1169,7 +1169,7 @@ a.pub-title:hover { color: var(--accent); }
 }
 .service-row {
   display: grid;
-  grid-template-columns: 188px minmax(0, 1fr);
+  grid-template-columns: 224px minmax(0, 1fr);
   gap: 6px 20px;
   padding: 10px 0;
   border-top: 1px solid var(--line-soft);
@@ -1366,6 +1366,18 @@ html[lang="en"] .project-row {
 .org-entry-body {
   min-width: 0;
   flex: 1;
+}
+.org-entry-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 16px;
+  align-items: baseline;
+}
+.org-entry-loc {
+  font-size: 12.5px;
+  color: var(--ink-3);
+  text-align: right;
+  white-space: nowrap;
 }
 
 /* People Cards */
@@ -1589,6 +1601,8 @@ html[lang="en"] .project-row {
   .book-title { font-size: 15px; }
   .org-entry { gap: 12px; }
   .org-logo-box { width: 64px; height: 42px; }
+  .org-entry-head { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; }
+  .org-entry-loc { font-size: 12px; }
 
   /* Mobile card layout for tables: zero horizontal scrolling */
   .data-table-wrap { background: transparent; border: none; overflow: visible; }
