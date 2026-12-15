@@ -463,9 +463,33 @@
     );
   }
 
+  function localizePaperLevel(lv) {
+    if (state.lang === 'zh') return lv;
+    if (lv === '中科院1区') return 'CAS-T1';
+    if (lv === '中科院2区') return 'CAS-T2';
+    if (lv === '中科院3区') return 'CAS-T3';
+    if (lv === '计算领域高质量科技期刊T1') return 'CCF-T1';
+    if (lv === '计算领域高质量科技期刊T2') return 'CCF-T2';
+    if (lv === '计算领域高质量科技期刊T3') return 'CCF-T3';
+    return lv;
+  }
+
+  function localizePaperAwardNote(noteCn, noteEn) {
+    if (state.lang === 'zh') return (noteCn && noteCn.trim()) ? noteCn : (noteEn || '');
+    if (noteEn && noteEn.trim()) return noteEn;
+    var s = String(noteCn || '').trim();
+    if (s === '最佳演示论文奖') return 'Best Demo Paper Award';
+    if (s === '最佳演示论文奖亚军') return 'Best Demo Runners up';
+    if (s === '最佳论文奖') return 'Best Paper Award';
+    return s;
+  }
+
   function renderAuthorsHtml(paper) {
-    if (!paper.authors || !paper.authors.length) return '';
-    return paper.authors.map(function (a) {
+    var list = (state.lang === 'en' && paper.authorsEn && paper.authorsEn.length)
+      ? paper.authorsEn
+      : paper.authors;
+    if (!list || !list.length) return '';
+    return list.map(function (a) {
       var mark = (a.isCoFirst ? '<sup>#</sup>' : '') + (a.isCorresponding ? '<sup>*</sup>' : '');
       var nameHtml = a.isSelf ? '<span class="author-self">' + esc(a.name) + '</span>' : esc(a.name);
       return nameHtml + mark;
@@ -477,7 +501,25 @@
     var codeHref = safeUrl(paper.codeUrl);
     var pdfHref = safeUrl(paper.pdfUrl);
     var primaryHref = doiHref || pdfHref;
-    var venueLabel = paper.venueDisplay || paper.venueShort || paper.venueFull || '';
+    var paperTitle = paper.title || '';
+    if (state.lang === 'en' && paper.titleEn && paper.titleEn.trim()) {
+      paperTitle = paper.titleEn.trim();
+      if (paper.isChinese && !/\(in chinese\)/i.test(paperTitle)) {
+        paperTitle += ' (in Chinese)';
+      }
+    }
+    var presRaw = String(paper.presentationType || '').trim();
+    var isInlinePres = /^(short paper|demo paper|short|demo)$/i.test(presRaw);
+    if (isInlinePres) {
+      var presLabel = /^short$/i.test(presRaw) ? 'Short Paper' : (/^demo$/i.test(presRaw) ? 'Demo Paper' : presRaw);
+      if (paperTitle.toLowerCase().indexOf('(' + presLabel.toLowerCase() + ')') < 0) {
+        paperTitle += ' (' + presLabel + ')';
+      }
+    }
+    var venueLabel = (state.lang === 'en' && paper.venueEn && paper.venueEn.trim())
+      ? paper.venueEn.trim()
+      : (paper.venueDisplay || paper.venueShort || paper.venueFull || '');
+    var awardLabel = localizePaperAwardNote(paper.awardNote, paper.awardNoteEn);
     var actionsHtml =
       (pdfHref ? '<a class="action-chip" href="' + esc(pdfHref) + '" target="_blank" rel="noopener noreferrer">PDF ↗</a>' : '') +
       (codeHref ? '<a class="action-chip" href="' + esc(codeHref) + '" target="_blank" rel="noopener noreferrer">Code ↗</a>' : '');
@@ -485,15 +527,15 @@
       '<li class="pub-item">' +
       '<div class="pub-title-row">' +
       (primaryHref
-        ? '<a class="pub-title" href="' + esc(primaryHref) + '" target="_blank" rel="noopener noreferrer">' + esc(paper.title) + '</a>'
-        : '<span class="pub-title">' + esc(paper.title) + '</span>') +
-      (paper.awardNote ? '<span class="badge badge-award">★ ' + esc(paper.awardNote) + '</span>' : '') +
+        ? '<a class="pub-title" href="' + esc(primaryHref) + '" target="_blank" rel="noopener noreferrer">' + esc(paperTitle) + '</a>'
+        : '<span class="pub-title">' + esc(paperTitle) + '</span>') +
+      (awardLabel ? '<span class="badge badge-award">★ ' + esc(awardLabel) + '</span>' : '') +
       '</div>' +
       '<div class="pub-authors">' + renderAuthorsHtml(paper) + '</div>' +
       '<div class="pub-venue">' +
       (venueLabel ? '<span class="venue-name">' + esc(venueLabel) + (paper.year ? ', ' + esc(paper.year) : '') + '</span>' : (paper.year ? '<span>' + esc(paper.year) + '</span>' : '')) +
-      (paper.presentationType && !/^(oral|poster)$/i.test(String(paper.presentationType).trim()) ? '<span class="badge badge-teal">' + esc(paper.presentationType) + '</span>' : '') +
-      (paper.levels || []).map(function (lv) { return '<span class="badge badge-tier">' + esc(lv) + '</span>'; }).join('') +
+      (presRaw && !isInlinePres && !/^(oral|poster)$/i.test(presRaw) ? '<span class="badge badge-teal">' + esc(presRaw) + '</span>' : '') +
+      (paper.levels || []).map(function (lv) { return '<span class="badge badge-tier">' + esc(localizePaperLevel(lv)) + '</span>'; }).join('') +
       '</div>' +
       (actionsHtml ? '<div class="pub-actions">' + actionsHtml + '</div>' : '') +
       '</li>'
@@ -1034,7 +1076,20 @@
     var all = DATA.papers;
     var allBooks = DATA.books || [];
     var years = Array.from(new Set(all.map(function (p) { return p.year; }).filter(Boolean))).sort(function (a, b) { return b - a; });
-    var tiers = Array.from(new Set(all.reduce(function (acc, p) { return acc.concat(p.levels || []); }, [])));
+    var TIER_FILTER_ORDER = [
+      'CCF-A', 'CCF-B', 'CCF-C',
+      '中科院1区', '中科院2区', '中科院3区',
+      '计算领域高质量科技期刊T1', '计算领域高质量科技期刊T2', '计算领域高质量科技期刊T3',
+      'CAAI-A', 'CAAI-B', 'CAAI-C',
+      'CIE-T1', 'CIE-T2', 'CIE-T3'
+    ];
+    var tiers = Array.from(new Set(all.reduce(function (acc, p) { return acc.concat(p.levels || []); }, []))).sort(function (a, b) {
+      var ia = TIER_FILTER_ORDER.indexOf(a);
+      var ib = TIER_FILTER_ORDER.indexOf(b);
+      if (ia < 0) ia = 999;
+      if (ib < 0) ib = 999;
+      return ia !== ib ? ia - ib : a.localeCompare(b);
+    });
     var hasAwards = all.some(function (p) { return Boolean(p.awardNote); });
     var hasSelected = DATA.selectedPaperIds.length > 0;
     var selectedSet = new Set(DATA.selectedPaperIds);
@@ -1174,8 +1229,8 @@
       (hasSelected ? '<button type="button" class="pill-btn' + (f.selected ? ' active' : '') + '" data-pub-toggle="selected">' + esc(t.selectedOnly) + '</button>' : '') +
       '<button type="button" class="pill-btn' + (f.role ? ' active' : '') + '" data-pub-toggle="role">' + esc(t.firstOrCorr) + '</button>' +
       (hasAwards ? '<button type="button" class="pill-btn' + (f.awards ? ' active' : '') + '" data-pub-toggle="awards">★ ' + esc(t.awardsOnly) + '</button>' : '') +
-      tiers.slice(0, 6).map(function (lv) {
-        return '<button type="button" class="pill-btn' + (f.tier === lv ? ' active' : '') + '" data-pub-tier="' + esc(lv) + '">' + esc(lv) + '</button>';
+      tiers.map(function (lv) {
+        return '<button type="button" class="pill-btn' + (f.tier === lv ? ' active' : '') + '" data-pub-tier="' + esc(lv) + '">' + esc(localizePaperLevel(lv)) + '</button>';
       }).join('') +
       (f.q || f.type !== 'all' || f.role || f.selected || f.awards || f.tier !== 'all' || f.year !== 'all'
         ? '<button type="button" class="pill-btn" data-action="reset-pub">' + esc(t.reset) + '</button>'

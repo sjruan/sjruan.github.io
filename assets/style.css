@@ -1169,8 +1169,9 @@ a.pub-title:hover { color: var(--accent); }
 }
 .service-row {
   display: grid;
-  grid-template-columns: 224px minmax(0, 1fr);
+  grid-template-columns: 152px minmax(0, 1fr);
   gap: 6px 20px;
+  align-items: start;
   padding: 10px 0;
   border-top: 1px solid var(--line-soft);
 }
@@ -1180,6 +1181,8 @@ a.pub-title:hover { color: var(--accent); }
   font-weight: 600;
   color: var(--ink);
   line-height: 1.5;
+  overflow-wrap: break-word;
+  word-break: break-word;
 }
 .service-venue {
   font-size: 14px;
