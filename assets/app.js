@@ -477,8 +477,7 @@
     var codeHref = safeUrl(paper.codeUrl);
     var pdfHref = safeUrl(paper.pdfUrl);
     var primaryHref = doiHref || pdfHref;
-    var venueLabel = paper.venueFull || paper.venueShort || '';
-    var shortBadge = paper.venueShort && paper.venueShort !== paper.venueFull ? ' (' + paper.venueShort + ')' : '';
+    var venueLabel = paper.venueDisplay || paper.venueShort || paper.venueFull || '';
     var actionsHtml =
       (pdfHref ? '<a class="action-chip" href="' + esc(pdfHref) + '" target="_blank" rel="noopener noreferrer">PDF ↗</a>' : '') +
       (codeHref ? '<a class="action-chip" href="' + esc(codeHref) + '" target="_blank" rel="noopener noreferrer">Code ↗</a>' : '');
@@ -492,7 +491,7 @@
       '</div>' +
       '<div class="pub-authors">' + renderAuthorsHtml(paper) + '</div>' +
       '<div class="pub-venue">' +
-      (venueLabel ? '<span class="venue-name">' + esc(venueLabel + shortBadge) + (paper.year ? ', ' + esc(paper.year) : '') + (paper.pages ? ', pp. ' + esc(paper.pages) : '') + '</span>' : (paper.year ? '<span>' + esc(paper.year) + '</span>' : '')) +
+      (venueLabel ? '<span class="venue-name">' + esc(venueLabel) + (paper.year ? ', ' + esc(paper.year) : '') + '</span>' : (paper.year ? '<span>' + esc(paper.year) + '</span>' : '')) +
       (paper.presentationType && !/^(oral|poster)$/i.test(String(paper.presentationType).trim()) ? '<span class="badge badge-teal">' + esc(paper.presentationType) + '</span>' : '') +
       (paper.levels || []).map(function (lv) { return '<span class="badge badge-tier">' + esc(lv) + '</span>'; }).join('') +
       '</div>' +
@@ -1123,8 +1122,35 @@
       return 0;
     });
 
+    var PAPER_TIER_ORDER = [
+      'CCF-A',
+      '中科院1区',
+      '计算领域高质量科技期刊T1',
+      'CAAI-A',
+      'CCF-B',
+      '中科院2区',
+      '中科院3区',
+      '计算领域高质量科技期刊T2',
+      '计算领域高质量科技期刊T3',
+      'CCF-C'
+    ];
+    function paperTierRank(p) {
+      var lv = p.levels || [];
+      for (var i = 0; i < PAPER_TIER_ORDER.length; i++) {
+        if (lv.indexOf(PAPER_TIER_ORDER[i]) >= 0) return i;
+      }
+      return PAPER_TIER_ORDER.length;
+    }
+
     var groupsHtml = yearKeys.map(function (y) {
-      var list = byYear.get(y);
+      var list = byYear.get(y)
+        .map(function (paper, idx) { return { paper: paper, idx: idx }; })
+        .sort(function (a, b) {
+          var ra = paperTierRank(a.paper);
+          var rb = paperTierRank(b.paper);
+          return ra !== rb ? ra - rb : a.idx - b.idx;
+        })
+        .map(function (entry) { return entry.paper; });
       var rows = list.map(function (paper) {
         return renderPaperItem(paper);
       }).join('');
