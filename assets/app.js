@@ -496,10 +496,12 @@
     }).join(', ');
   }
 
-  function renderPaperItem(paper) {
+  function renderPaperItem(paper, opts) {
+    var showFigure = Boolean(opts && opts.showFigure);
     var doiHref = safeUrl(paper.doiUrl);
     var codeHref = safeUrl(paper.codeUrl);
     var pdfHref = safeUrl(paper.pdfUrl);
+    var figHref = showFigure ? safeUrl(paper.figureUrl) : '';
     var primaryHref = doiHref || pdfHref;
     var paperTitle = paper.title || '';
     if (state.lang === 'en' && paper.titleEn && paper.titleEn.trim()) {
@@ -523,8 +525,7 @@
     var actionsHtml =
       (pdfHref ? '<a class="action-chip" href="' + esc(pdfHref) + '" target="_blank" rel="noopener noreferrer">PDF ↗</a>' : '') +
       (codeHref ? '<a class="action-chip" href="' + esc(codeHref) + '" target="_blank" rel="noopener noreferrer">Code ↗</a>' : '');
-    return (
-      '<li class="pub-item">' +
+    var bodyHtml =
       '<div class="pub-title-row">' +
       (primaryHref
         ? '<a class="pub-title" href="' + esc(primaryHref) + '" target="_blank" rel="noopener noreferrer">' + esc(paperTitle) + '</a>'
@@ -537,9 +538,18 @@
       (presRaw && !isInlinePres && !/^(oral|poster)$/i.test(presRaw) ? '<span class="badge badge-teal">' + esc(presRaw) + '</span>' : '') +
       (paper.levels || []).map(function (lv) { return '<span class="badge badge-tier">' + esc(localizePaperLevel(lv)) + '</span>'; }).join('') +
       '</div>' +
-      (actionsHtml ? '<div class="pub-actions">' + actionsHtml + '</div>' : '') +
-      '</li>'
-    );
+      (actionsHtml ? '<div class="pub-actions">' + actionsHtml + '</div>' : '');
+    if (figHref) {
+      return (
+        '<li class="pub-item has-figure">' +
+        '<div class="pub-figure">' +
+        '<img src="' + esc(figHref) + '" alt="' + esc(paperTitle) + '" loading="lazy" />' +
+        '</div>' +
+        '<div class="pub-body">' + bodyHtml + '</div>' +
+        '</li>'
+      );
+    }
+    return '<li class="pub-item">' + bodyHtml + '</li>';
   }
 
   function renderProjectRow(pr) {
@@ -963,7 +973,7 @@
         ? '<section class="ed-section"><div class="ed-heading"><h2>' + esc(t.selectedPubs) + '</h2><div class="ed-sub">' + esc(t.selectedPubsSub) + '</div>' +
           (DATA.papers.length > 0 ? '<button type="button" class="ed-more" data-nav="publications">' + esc(t.viewAll) + ' →</button>' : '') +
           '</div><div><ul class="pub-list">' +
-          selectedPapers.map(function (paper) { return renderPaperItem(paper); }).join('') +
+          selectedPapers.map(function (paper) { return renderPaperItem(paper, { showFigure: true }); }).join('') +
           '</ul></div></section>'
         : '') +
       /* 4. 科研项目（在研 / 已完成） */
@@ -1130,6 +1140,7 @@
         allBooks.map(function (b) {
           var bTitle = pick(b.title, b.titleEn);
           var bPub = pick(b.publisher, b.publisherEn);
+          var bNote = pick(b.notes, b.notesEn);
           var bType = localizeBookType(b.bookType);
           var coverHref = safeUrl(b.coverUrl);
           var coverHtml = coverHref
@@ -1156,6 +1167,9 @@
             '</div>' +
             '<div class="book-title">' + esc(bTitle) + '</div>' +
             (authorsHtml ? '<div class="book-authors">' + authorsHtml + '</div>' : '') +
+            (bNote
+              ? '<div class="book-note"><span class="book-note-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l7.1-1.01L12 2z"/></svg></span><span class="book-note-text">' + esc(bNote) + '</span></div>'
+              : '') +
             (bPub ? '<div class="book-publisher">' + esc(bPub) + '</div>' : '') +
             '</div>' +
             '</article>'

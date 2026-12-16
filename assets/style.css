@@ -862,6 +862,36 @@ button, input, select { font-family: inherit; }
   border-bottom: 1px solid var(--line-soft);
 }
 .pub-item:last-child { border-bottom: none; }
+.pub-item.has-figure {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+  padding: 16px 0;
+}
+.pub-figure {
+  flex: 0 0 248px;
+  width: 248px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.pub-figure img {
+  width: 100%;
+  max-height: 158px;
+  object-fit: contain;
+  display: block;
+  border-radius: 3px;
+}
+.pub-body {
+  min-width: 0;
+  flex: 1;
+}
 
 /* Books Grid: 2 columns on desktop, 1 column on mobile */
 .book-grid {
@@ -962,6 +992,46 @@ button, input, select { font-family: inherit; }
   margin-top: auto;
   font-size: 12.5px;
   color: var(--ink-3);
+}
+.book-note {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 6px;
+  align-self: flex-start;
+  margin-top: 2px;
+  padding: 5px 10px;
+  border: 1px solid rgba(180, 83, 9, 0.22);
+  border-radius: 7px;
+  background: var(--highlight-soft);
+  background: linear-gradient(135deg, var(--highlight-soft), color-mix(in srgb, var(--highlight-soft) 55%, var(--bg-elev)));
+  color: var(--highlight);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.45;
+  letter-spacing: 0.01em;
+  box-shadow: 0 1px 2px rgba(180, 83, 9, 0.08);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.book-note-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--highlight);
+}
+.book-note-icon svg {
+  width: 13px;
+  height: 13px;
+  display: block;
+}
+.book-note-text {
+  min-width: 0;
+}
+html[data-theme="dark"] .book-note {
+  border-color: rgba(245, 185, 66, 0.28);
+  box-shadow: none;
 }
 .pub-title-row {
   display: flex;
@@ -1590,6 +1660,9 @@ html[lang="en"] .project-row {
   .page-title { font-size: 23px; }
   .pub-major-heading { font-size: 18.5px; flex-wrap: wrap; gap: 4px; }
   .pub-item { padding: 12px 0; }
+  .pub-item.has-figure { flex-direction: column; gap: 12px; padding: 14px 0; }
+  .pub-figure { flex: none; width: 100%; }
+  .pub-figure img { max-height: 220px; }
   .pub-title { font-size: 15px; }
   .filter-panel { padding: 12px; gap: 10px; }
   .search-input { flex: 1 1 100%; height: 38px; font-size: 14px; }
