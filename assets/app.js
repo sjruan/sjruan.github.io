@@ -484,6 +484,17 @@
     return s;
   }
 
+  function highlightText(cn, en) {
+    var zh = String(cn || '').trim();
+    var eng = String(en || '').trim();
+    return state.lang === 'zh' ? (zh || eng) : (eng || (zh && !/[\u4e00-\u9fff]/.test(zh) ? zh : ''));
+  }
+
+  function highlightHtml(cn, en) {
+    var text = highlightText(cn, en);
+    return text ? '<div class="item-highlight">' + esc(text) + '</div>' : '';
+  }
+
   function renderAuthorsHtml(paper) {
     var list = (state.lang === 'en' && paper.authorsEn && paper.authorsEn.length)
       ? paper.authorsEn
@@ -538,6 +549,7 @@
       (presRaw && !isInlinePres && !/^(oral|poster)$/i.test(presRaw) ? '<span class="badge badge-teal">' + esc(presRaw) + '</span>' : '') +
       (paper.levels || []).map(function (lv) { return '<span class="badge badge-tier">' + esc(localizePaperLevel(lv)) + '</span>'; }).join('') +
       '</div>' +
+      highlightHtml(paper.highlight, paper.highlightEn) +
       (actionsHtml ? '<div class="pub-actions">' + actionsHtml + '</div>' : '');
     if (figHref) {
       return (
@@ -567,6 +579,7 @@
       (pr.kind === 'teaching' ? '<span class="badge badge-teal">' + esc(t.teachingProject) + '</span>' : '') +
       '</div>' +
       (funder ? '<div class="project-col-funder">' + esc(funder) + '</div>' : '') +
+      highlightHtml(pr.highlight, pr.highlightEn) +
       '</div>' +
       '<span class="project-col-no' + (pr.projectNo ? '' : ' is-empty') + '">' + esc(projectNoText) + '</span>' +
       '<span class="project-col-period">' + esc(periodText) + '</span>' +
@@ -1034,6 +1047,7 @@
                   (isAdvisor ? '<span class="badge badge-teal">' + esc(t.awardAdvisorBadge) + '</span>' : '') +
                   '</div>' +
                   (leftMeta ? '<div class="timeline-meta">' + esc(leftMeta) + '</div>' : '') +
+                  highlightHtml(aw.highlight, aw.highlightEn) +
                   '</div></div>'
                 );
               }).join('') +
@@ -1048,7 +1062,7 @@
                   '<div class="timeline-row">' +
                   '<div class="timeline-period">' + esc(h.date || h.year || '—') + '</div>' +
                   '<div><div class="timeline-title">' + esc(hTitle) + '</div>' +
-                  (hOrg ? '<div class="timeline-meta">' + esc(hOrg) + '</div>' : '') + '</div></div>'
+                  (hOrg ? '<div class="timeline-meta">' + esc(hOrg) + '</div>' : '') + highlightHtml(h.highlight, h.highlightEn) + '</div></div>'
                 );
               }).join('') +
               '</div></div>'
@@ -1140,7 +1154,7 @@
         allBooks.map(function (b) {
           var bTitle = pick(b.title, b.titleEn);
           var bPub = pick(b.publisher, b.publisherEn);
-          var bNote = pick(b.notes, b.notesEn);
+          var bHighlight = highlightText(b.highlight, b.highlightEn);
           var bType = localizeBookType(b.bookType);
           var coverHref = safeUrl(b.coverUrl);
           var coverHtml = coverHref
@@ -1167,8 +1181,8 @@
             '</div>' +
             '<div class="book-title">' + esc(bTitle) + '</div>' +
             (authorsHtml ? '<div class="book-authors">' + authorsHtml + '</div>' : '') +
-            (bNote
-              ? '<div class="book-note"><span class="book-note-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l7.1-1.01L12 2z"/></svg></span><span class="book-note-text">' + esc(bNote) + '</span></div>'
+            (bHighlight
+              ? '<div class="book-note"><span class="book-note-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l7.1-1.01L12 2z"/></svg></span><span class="book-note-text">' + esc(bHighlight) + '</span></div>'
               : '') +
             (bPub ? '<div class="book-publisher">' + esc(bPub) + '</div>' : '') +
             '</div>' +
@@ -1312,7 +1326,8 @@
         badgeCls: pt.granted ? 'badge-ok' : 'badge-warn',
         date: pt.date || pt.year || '—',
         rank: pt.rankText || '—',
-        searchText: pt.searchText
+        searchText: pt.searchText,
+        hl: highlightHtml(pt.highlight, pt.highlightEn)
       });
     });
     DATA.standards.forEach(function (st) {
@@ -1324,7 +1339,8 @@
         badgeCls: 'badge-tier',
         date: st.date || st.year || '—',
         rank: st.rankText || '—',
-        searchText: st.searchText
+        searchText: st.searchText,
+        hl: highlightHtml(st.highlight, st.highlightEn)
       });
     });
 
@@ -1361,7 +1377,7 @@
             return (
               '<tr>' +
               '<td class="cell-mono td-idx">' + (idx + 1) + '</td>' +
-              '<td class="td-main"><div class="cell-title">' + esc(row.title) + '</div>' + (row.sub ? '<div class="cell-sub">' + esc(row.sub) + '</div>' : '') + '</td>' +
+              '<td class="td-main"><div class="cell-title">' + esc(row.title) + '</div>' + (row.sub ? '<div class="cell-sub">' + esc(row.sub) + '</div>' : '') + (row.hl || '') + '</td>' +
               '<td class="td-type"><span class="badge ' + row.badgeCls + '">' + esc(row.badge) + '</span></td>' +
               '<td class="cell-mono td-date">' + esc(row.date) + '</td>' +
               '<td class="cell-mono td-rank">' + esc(row.rank) + '</td>' +
@@ -1398,6 +1414,7 @@
             '<span class="award-sub-org">' + esc(leftOrg || '—') + '</span>' +
             '<span class="award-sub-date">' + esc(dateStr) + '</span>' +
             '</div>' +
+            highlightHtml(a.highlight, a.highlightEn) +
             '</div>'
           );
         }).join('') +
@@ -1421,6 +1438,7 @@
             '<span class="award-sub-org">' + esc(hOrg || '—') + '</span>' +
             '<span class="award-sub-date">' + esc(dateStr) + '</span>' +
             '</div>' +
+            highlightHtml(h.highlight, h.highlightEn) +
             '</div>'
           );
         }).join('') +
@@ -1574,6 +1592,7 @@
                 (loc ? '<div class="org-entry-loc">' + esc(loc) + '</div>' : '') +
                 '</div>' +
                 (venue ? '<div class="timeline-meta">' + esc(venue) + '</div>' : '') +
+                highlightHtml(tk.highlightCn, tk.highlightEn) +
                 '</div></div>'
               );
             }).join('') +
